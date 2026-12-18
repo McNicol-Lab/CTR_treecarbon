@@ -32,38 +32,34 @@ suppressPackageStartupMessages(library(patchwork))
 ```
 
 ```{r}
-#bring in FAIB data
+## bring in FAIB data
 bctrees <- read.csv("FAIB/faib_tree_detail.csv")
-bctreesnonpsp <- read.csv("FAIB/faib_tree_detail_nonpsp.csv")
-bcplots <- read.csv("FAIB/faib_plot_header.csv")
-bcplots_nonpsp <- read.csv("FAIB/faib_plot_header_nonpsp.csv")
-bchead <-read.csv("FAIB/faib_header.csv")
-bchead_nonpsp <-read.csv("FAIB/faib_header_nonpsp.csv")
+ bcplots <- read.csv("FAIB/faib_plot_header.csv")
+ bchead <-read.csv("FAIB/faib_header.csv")
 bcvisit <- read.csv("FAIB/faib_sample_byvisit.csv")
-bcvisit_nonpsp <- read.csv("FAIB/faib_sample_byvisit_nonpsp.csv")
-
-#FIA
-#AK
+# 
+# #FIA
+# #AK
 aktrees <- read.csv("FIA/AK_CSV/AK_TREE.csv")
-akplots <- read.csv("FIA/AK_CSV/AK_PLOT.csv")
+ akplots <- read.csv("FIA/AK_CSV/AK_PLOT.csv")
 akcond <- read.csv("FIA/AK_CSV/AK_COND.csv")
-
-#WA
+# 
+# #WA
 watrees <- read.csv("FIA/WA_CSV/WA_TREE.csv")
-waplots <- read.csv("FIA/WA_CSV/WA_PLOT.csv")
-wacond <- read.csv("FIA/WA_CSV/WA_COND.csv")
-
-#OR
-ortrees <- read.csv("FIA/OR_CSV/OR_TREE.csv")
-orplots <- read.csv("FIA/OR_CSV/OR_PLOT.csv")
-orcond <- read.csv("FIA/OR_CSV/OR_COND.csv")
-
-#CA
+ waplots <- read.csv("FIA/WA_CSV/WA_PLOT.csv")
+ wacond <- read.csv("FIA/WA_CSV/WA_COND.csv")
+# 
+# #OR
+ ortrees <- read.csv("FIA/OR_CSV/OR_TREE.csv")
+ orplots <- read.csv("FIA/OR_CSV/OR_PLOT.csv")
+ orcond <- read.csv("FIA/OR_CSV/OR_COND.csv")
+# 
+# #CA
 catrees <- read.csv("FIA/CA_CSV/CA_TREE.csv")
-caplots <- read.csv("FIA/CA_CSV/CA_PLOT.csv")
-cacond <- read.csv("FIA/CA_CSV/CA_COND.csv")
+ caplots <- read.csv("FIA/CA_CSV/CA_PLOT.csv")
+ cacond <- read.csv("FIA/CA_CSV/CA_COND.csv")
 
-# CTR polygon
+#CTR polygon
 ctr <- st_read("ctrf")
 ```
 Combine  state dfs into FIA-wide dfs
@@ -73,9 +69,9 @@ ortrees$CAVITY_USE_PNWRS <- as.integer(ortrees$CAVITY_USE_PNWRS)
 fiatrees <- fiatrees %>% bind_rows(ortrees)
 fiatrees <- fiatrees %>% bind_rows(catrees)
 
-fiaplots <- akplots %>% bind_rows(waplots)
-fiaplots <- fiaplots %>% bind_rows(orplots)
-fiaplots <- fiaplots %>% bind_rows(caplots)
+ fiaplots <- akplots %>% bind_rows(waplots)
+ fiaplots <- fiaplots %>% bind_rows(orplots)
+ fiaplots <- fiaplots %>% bind_rows(caplots)
 
 fiacond <- akcond %>% bind_rows(wacond)
 fiacond <- fiacond %>% bind_rows(orcond)
@@ -85,51 +81,58 @@ Combine FIA tree dfs with plot metadata
 ```{r}
 fiatrees_trim <- fiatrees %>% select(PLT_CN, INVYR, PLOT, STATECD, UNITCD, COUNTYCD, SUBP, TREE, CONDID, STATUSCD, SPCD, DIA, HT, ACTUALHT, TPA_UNADJ, DRYBIO_BOLE, CARBON_AG)
 
-fiacond_trim <- fiacond %>% select(PLT_CN, INVYR, PLOT, STATECD, UNITCD, COUNTYCD, CONDID, STDAGE, SICOND, CONDPROP_UNADJ, SLOPE, ASPECT)
-
+fiacond_trim <- fiacond %>% select(PLT_CN, INVYR, PLOT, STATECD, UNITCD, COUNTYCD, CONDID, STDAGE, SICOND, CONDPROP_UNADJ, SLOPE, ASPECT, TRTCD1)
+ 
 fiaplots_trim <- fiaplots %>% select(CN, INVYR, PLOT, STATECD, UNITCD, COUNTYCD, DESIGNCD, LAT, LON, ELEV)
 fiaplots_trim <- fiaplots_trim %>% mutate(PLT_CN = CN)
 fiatrees_final <- fiatrees_trim %>% left_join(fiaplots_trim, relationship = "many-to-one")
 
-fiatrees_final <- fiatrees_final %>% left_join(fiacond_trim)
+ fiatrees_final <- fiatrees_final %>% left_join(fiacond_trim)
 
 ```
 
-Combine PSP and non-PSP dataframes
 ```{r}
-bctrees$PLOT <- as.character(bctrees$PLOT)
-bctrees$SEV_E <- as.character(bctrees$SEV_E)
-bctrees <- bctrees %>% bind_rows(bctreesnonpsp)
+# #go ahead and save as rds to skip the computationally intensive steps above:
+# saveRDS(fiatrees_final, "fiatrees_final.rds")
 
-bchead <- bchead %>% bind_rows(bchead_nonpsp)
-bcplots$PLOT <- as.character(bcplots$PLOT)
-bcplots <- bcplots %>% bind_rows(bcplots_nonpsp)
+#fiatrees_final <- readRDS("fiatrees_final.rds")
 
-bcvisit$SAMP_TYP <- as.character(bcvisit$SAMP_TYP)
-bcvisit <- bcvisit %>% bind_rows(bcvisit_nonpsp)
 ```
+
+
 join BC trees and plot / inventory metadata into a single df 
-```{r}
 
-bctrees_trim <- bctrees %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, PLOT, TREE_NO, SPECIES, 
-                              DBH, HEIGHT, LV_D, S_F, BROKEN_TOP_IND, STOP, HEIGHT_SOURCE, PHF_TREE, TREE_WT,
-                              BA_TREE,VOL_WSV, AGE_TOT, SI_TREE, COMP_CHG, PLOT_WT)
-bcplots_trim <- bcplots %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, PLOT, PLOT_AREA_MAIN, PLOT_AREA_SUBPLOT,
-                                   BLOWUP_MAIN, PLOT_SHAPE_CODE, PLOT_SLOPE, PLOT_ASPECT, PLOT_ELEVATION)
+```{r}
+ bctrees_trim <- bctrees %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, PLOT, TREE_NO, SPECIES,
+                               DBH, HEIGHT, LV_D, S_F, BROKEN_TOP_IND, STOP, HEIGHT_SOURCE, PHF_TREE, TREE_WT,
+                               BA_TREE,VOL_WSV, AGE_TOT, SI_TREE, COMP_CHG, PLOT_WT)
+ bcplots_trim <- bcplots %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, PLOT, PLOT_AREA_MAIN, PLOT_AREA_SUBPLOT,
+                                    BLOWUP_MAIN, PLOT_SHAPE_CODE, PLOT_SLOPE, PLOT_ASPECT, PLOT_ELEVATION)
 bchead_trim <- bchead %>% select(SITE_IDENTIFIER, Longitude, Latitude, SAMPLE_ESTABLISHMENT_TYPE, TOTAL_PERIOD,
-                                 GRID_SIZE, SITE_CONDITION_CODE)
-bcvisit_trim <- bcvisit %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, DBH_LIMIT_TAG, DBH_LIMIT_COUNT,
+                                  GRID_SIZE, SITE_CONDITION_CODE)
+ bcvisit_trim <- bcvisit %>% select(SITE_IDENTIFIER, CLSTR_ID, VISIT_NUMBER, DBH_LIMIT_TAG, DBH_LIMIT_COUNT,
                                    FIRST_MSMT, LAST_MSMT, SAMP_TYP,
-                                   MEAS_YR, PERIOD, NO_PLOTS, PROJ_AGE_ADJ, PSP_PLOT_DESIGN, SAMPLE_BREAK_POINT,
-                                   SAMPLE_BREAK_POINT_TYPE, SAMPLE_SITE_PURPOSE_TYPE_CODE)
+                                    MEAS_YR, PERIOD, NO_PLOTS, PROJ_AGE_ADJ, PSP_PLOT_DESIGN, SAMPLE_BREAK_POINT,
+                                    SAMPLE_BREAK_POINT_TYPE, SAMPLE_SITE_PURPOSE_TYPE_CODE)
 bctrees_final <- bctrees_trim %>% left_join(bcplots_trim)
 bctrees_final <- bctrees_final %>% left_join(bchead_trim)
 bctrees_final <- bctrees_final %>% left_join(bcvisit_trim)
 ```
+
+
+```{r}
+```
+
+```{r}
+# #go ahead and save as rds to skip the computationally intensive steps above:
+# saveRDS(bctrees_final, "bctrees_final.rds")
+
+bctrees_final <- readRDS("bctrees_final.rds")
+```
 Filter sites down to CTR extent using a shape file of the coastal temperate rainforest extent from Data Basin by the Conservation Biology Institute (https://databasin.org/datasets/9bb9859d08bb49e1890b953199507b0c/).
 ```{r}
 #use PLOT table for FIA and sites table for FAIB
-# create coordinate columns in BC dataset that matches FIA for function
+#create coordinate columns in BC dataset that matches FIA for function
 
 fiaplots_in_ctr <- fiaplots_trim %>%
   filter(!is.na(LON), !is.na(LAT)) %>%
@@ -151,8 +154,8 @@ faibplots_in_ctr <- bchead_trim %>%
   st_filter(st_transform(ctr, 4326)) %>%
   st_drop_geometry() %>%
   distinct(SITE_IDENTIFIER)
-
-# 2. Keep trees whose full plot key is in that set
+# 
+# # 2. Keep trees whose full plot key is in that set
 bctrees_ctr <- bctrees_final %>%
   semi_join(faibplots_in_ctr, by = c("SITE_IDENTIFIER"))
 ```
@@ -185,33 +188,31 @@ map_sites <- function(bc, fia, title) {
 
 before <- map_sites(bctrees_final_sf, fiatrees_final_sf, "Before filtering")
 after  <- map_sites(bctrees_ctr_sf,   fiatrees_ctr_sf,   "After filtering")
- 
+library(patchwork)
 before+after
 ```
-
+```{r}
+#it wants to call the fixed radius plot code ("f") "false"
+bctrees_ctr <- bctrees_ctr %>%
+  mutate(SAMP_TYP = case_when(SAMP_TYP %in% c("FALSE", "F") ~ "F",
+                              SAMP_TYP == "V"               ~ "V",
+                              TRUE                          ~ NA_character_))
+```
 Assign common names to each df to prep for merge
 ```{r}
 
-##species codes
+#BC
 faibspecies <- read.csv("FAIB/bc_faib_tree_species_codes.csv") #https://www2.gov.bc.ca/gov/content/industry/forestry/managing-our-forest-resources/tree-seed/tree-seed-centre/seed-testing/codes
 
-bctrees_ctr <- bctrees_ctr %>% 
+bctrees_ctr <- bctrees_ctr %>%
   mutate(spcd = SPECIES,
-         fvs_code = SPECIES) %>%  
+         fvs_code = SPECIES) %>%
   left_join(faibspecies)
 
-fiaspecies <- read.csv("v9-5_2024-10_Natl_MasterTreeSpeciesList.csv")
-fiaspecies <- fiaspecies %>% 
-  mutate(SPCD = FIA.Code) %>% 
-  rename(fia_code = FIA.Code) %>% 
-  select(SPCD, Common.Name, SCIENTIFIC_NAME)
 
-fiatrees_ctr <- fiatrees_ctr %>% 
-  mutate(fia_code = SPCD,) %>%
-  left_join(fiaspecies)
 
 ## creating common variables between two databases
-bctrees_merge <- bctrees_ctr %>% 
+bctrees_merge <- bctrees_ctr %>%
   mutate(stateprov = "bc",
          plot = paste(stateprov, SITE_IDENTIFIER, PLOT, sep = "-"),
          uniquetreeid = paste(plot, TREE_NO, SPECIES, sep="-"),
@@ -220,7 +221,7 @@ bctrees_merge <- bctrees_ctr %>%
          broken = case_when(BROKEN_TOP_IND == "Y" ~ "broken",
                             BROKEN_TOP_IND == "N" ~ "intact"),
          dbh_in = DBH/2.54,
-         ht_act_ft = HEIGHT*3.281) %>% 
+         ht_act_ft = HEIGHT*3.281) %>%
   rename(site = SITE_IDENTIFIER,
          cluster = CLSTR_ID,
          dbh_cm = DBH,
@@ -235,19 +236,32 @@ bctrees_merge <- bctrees_ctr %>%
          measyr = MEAS_YR)
 
 
+# FIA
+fiaspecies <- read.csv("v9-5_2024-10_Natl_MasterTreeSpeciesList.csv")
+fiaspecies <- fiaspecies %>%
+  mutate(SPCD = FIA.Code) %>%
+  rename(fia_code = FIA.Code) %>%
+  select(SPCD, Common.Name, SCIENTIFIC_NAME)
 
+fiatrees_ctr <- fiatrees_ctr %>%
+  mutate(fia_code = SPCD,) %>%
+  left_join(fiaspecies)
 
-fiatrees_merge <- fiatrees_ctr %>% 
+fiatrees_ctr <- fiatrees_ctr %>%
+  mutate(ACTUALHT = if_else(is.na(ACTUALHT), HT, ACTUALHT))
+
+fiatrees_merge <- fiatrees_ctr %>%
   mutate(stateprov = case_when(STATECD == "2" ~ "ak",
                            STATECD == "53" ~ "wa",
                            STATECD == "41" ~ "or",
                            STATECD == "6" ~ "ca"),
-         plot = paste(stateprov, UNITCD, COUNTYCD, PLOT, PLT_CN, SUBP, sep="-"),
-         uniquetreeid = paste(plot, TREE, SPCD, sep="-"),
+         plot = paste(stateprov, UNITCD, COUNTYCD, PLOT, sep="-"),
+         uniquetreeid = paste(plot, SUBP, TREE, sep="-"),
          status = case_when(STATUSCD == 1 ~ "live",
-                            STATUSCD == 0 ~ "dead"),
+                            STATUSCD == 2 ~ "dead"),
          broken = case_when(HT > ACTUALHT ~ "broken",
-                             HT == ACTUALHT ~ "intact"),
+                             HT == ACTUALHT ~ "intact",
+                            .default = "intact"),
          dbh_cm = DIA*2.54,
          ht_act_m = ACTUALHT/3.281,
          ht_est_m = HT/3.281,
@@ -273,24 +287,24 @@ fiatrees_merge <- fiatrees_ctr %>%
          aspect_deg = ASPECT[CONDID == dom_cond][1]) %>%
   ungroup()
 
+
 ```
 Clean each database before merge
 ```{r}
-#filter to trees greater than 12.7 cm DBH
-bctrees_merge <- bctrees_merge %>% 
+# #filter to trees greater than 12.7 cm DBH
+bctrees_merge_filtered <- bctrees_merge %>%
   filter(dbh_cm > 12.7,
          S_F != "F",
-         !SITE_CONDITION_CODE %in% c("DES", "DIS", "LOS", "PAR", "REL", "SPE", "TRA"),
-         !is.na(ht_act_m))
-
-bctrees_merge <- bctrees_merge %>% select(stateprov, site, lat, lon, cluster, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
-
-fiatrees_merge <- fiatrees_merge %>% 
+         !SITE_CONDITION_CODE %in% c("DES", "DIS", "LOS", "PAR", "REL", "SPE", "TRA"))
+# 
+# bctrees_merge <- bctrees_merge %>% select(stateprov, site, lat, lon, cluster, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
+# 
+fiatrees_merge_filtered <- fiatrees_merge %>%
   filter(dbh_cm > 12.7,
          STATUSCD != 0,
-         !is.na(ht_act_m))
+         !TRTCD1 %in% c("10, 20, 30, 50"))
 
-fiatrees_merge <- fiatrees_merge %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken, dbh_cm, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
+fiatrees_merge <- fiatrees_merge %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
 
 ```
 FIA data includes HT_est, which is the estimated original height for broken trees. For intact trees, it is the same as actual height. For broken trees, it is larger. FAIB does not provide this estimate, so we will use the Curtis-Arney equation to derive height from DBH using an asymptotic function that accounts for the large trees that grow in this productive region.
@@ -342,23 +356,39 @@ curtis_sub <- curtis_sub %>% mutate(curtis_sp = str_to_lower(curtis_common_name)
 bctrees_merge <- left_join(bctrees_merge, curtis_sub, by = "curtis_sp")
 
 
-# h_est = 4.5 + P2 * exp(-P3 * (DBH^P4)) except for SS over 100 cm Simulator, F. V. (2016). Pacific Northwest Coast (PN) Variant Over
-bctrees_merge <- bctrees_merge %>%
-  mutate(ht_est_ft = case_when(
-    curtis_sp == "sitka spruce" & dbh_in > 100 & broken == "broken" ~ 248 + 0.25 * dbh_in,
-    broken == "broken" ~ 4.5 + P2 * exp(-P3 * (dbh_in^P4)),
-    .default = ht_act_ft
-  ))
+# h_est = 4.5 + P2 * exp(-P3 * (DBH^P4)) except for SS over 100 cm Simulator, F. V. (2016). Pacific Northwest Coast (PN) Variant
 
 bctrees_merge <- bctrees_merge %>%
-mutate(ht_est_m = ht_est_ft / 3.281)
+  mutate(
+    # 1. estimated (potential) height for everyone
+    ht_est_ft = case_when(
+      curtis_sp == "sitka spruce" & dbh_in > 100 ~ 248 + 0.25 * dbh_in,
+      .default = 4.5 + P2 * exp(-P3 * (dbh_in^P4))
+    ),
+
+    # 2. actual height: fill only intact trees that are missing it
+    ht_imputed = is.na(ht_act_ft) & !(broken %in% "broken"),
+    ht_act_ft  = if_else(ht_imputed, ht_est_ft, ht_act_ft),
+
+    ht_act_m = ht_act_ft / 3.281,
+    ht_est_m = ht_est_ft / 3.281
+  )
 ```
 
 Bring two databases together
 ```{r}
-ctrtrees <- bctrees_merge %>% bind_rows(fiatrees_merge)
+ ctrtrees <- bctrees_merge %>% bind_rows(fiatrees_merge)
 
-## merge species names:
+ctrtrees %>%
+  summarise(na_htact = sum(is.na(ht_act_m)),
+            na_htest = sum(is.na(ht_est_m)),
+            na_dbh = sum(is.na(dbh_cm)),
+            na_htact = sum(is.na(ht_act_m)),
+            na_plotarea = sum(is.na(plotarea_ha)))
+```
+
+```{r}
+## harmonize species names:
 
 ctrtrees <- ctrtrees %>%
   mutate(
@@ -405,8 +435,10 @@ sp_total <- ctrtrees %>%
 # Trees per species, by state/province
 sp_state <- ctrtrees %>%
   group_by(stateprov, scientific.name, common.name) %>%
-  summarise(n_trees = n_distinct(uniquetreeid), .groups = "drop") %>%
+  summarise(n_trees = n_distinct(uniquetreeid),
+            n_plots = n_distinct(plot), .groups = "drop") %>%
   arrange(stateprov, desc(n_trees))
+
 ```
 ```{r}
 options(scipen = 999)
@@ -472,100 +504,258 @@ ctrtrees %>%
   facet_wrap(~scientific_name_clean)
 ```
 ```{r}
+# helper: previous row's value, but NA if the previous row is a different tree
+prev <- function(x, same) {
+  out <- lag(x)
+  out[!same] <- NA
+  out
+}
+
 tree_change <- ctrtrees %>%
-  #filter(broken !="broken") %>% 
   arrange(plot, scientific_name_clean, uniquetreeid, measyr) %>%
-  group_by(plot, scientific_name_clean, uniquetreeid) %>%
   mutate(
-    Year_start = lag(measyr),
-    Year_end = measyr,
-    Lapse = measyr - lag(measyr),
-    prev_stem_biomass.kg = lag(nsvb_stembiomass_kg),
-    prev_Ht = lag(ht_act_m),
-    growth_kg_yr = ifelse(status == "live" & lag(status) == "live",
-                                (nsvb_stembiomass_kg - prev_stem_biomass.kg) / Lapse,
-                                NA_real_),
-    DBH_pct_change = ((dbh_cm - lag(dbh_cm)) / lag(dbh_cm)*100),
-    Ht_pct_change = ((ht_est_m - lag(ht_est_m))/lag(ht_est_m)*100),
+    tree_key  = paste(plot, scientific_name_clean, uniquetreeid),
+    same_tree = tree_key == lag(tree_key, default = ""),   # TRUE if row above is the same tree
+    
+    prev_measyr = prev(measyr, same_tree),
+    prev_status = prev(status, same_tree),
+    prev_dbh    = prev(dbh_cm, same_tree),
+    prev_ht_est = prev(ht_est_m, same_tree),
+    
+    Year_start = prev_measyr,
+    Year_end   = measyr,
+    Lapse      = measyr - prev_measyr,
+    prev_stem_biomass.kg = prev(nsvb_stembiomass_kg, same_tree),
+    prev_Ht    = prev(ht_act_m, same_tree),
+    
+    growth_kg_yr = if_else(status == "live" & prev_status == "live",
+                           (nsvb_stembiomass_kg - prev_stem_biomass.kg) / Lapse,
+                           NA_real_),
+    
+    DBH_pct_change = (dbh_cm - prev_dbh) / prev_dbh * 100,
+    Ht_pct_change  = (ht_est_m - prev_ht_est) / prev_ht_est * 100,
+    
     DBHshrink = case_when(
       is.na(DBH_pct_change) ~ NA_character_,
-      DBH_pct_change >= -5 ~ "within_error_range",
-      DBH_pct_change < -5 ~ "abnormal"),
-   Htshrink = case_when(
+      DBH_pct_change >= -5  ~ "within_error_range",
+      DBH_pct_change < -5   ~ "abnormal"),
+    Htshrink = case_when(
       is.na(Ht_pct_change) ~ NA_character_,
       Ht_pct_change >= -10 ~ "within_error_range",
-      Ht_pct_change < -10 ~ "abnormal"),
-    mortality_flag = ifelse(lag(status) == "live" & status == "dead", 1, 0),
-    mortality_kg_yr = ifelse(
-      is.na(lag(measyr)),
-      NA_real_,
-      ifelse(mortality_flag == 1,
-             prev_stem_biomass.kg / Lapse,
-             0)
-    ),
+      Ht_pct_change < -10 & broken == "intact"  ~ "abnormal"),
+    
+    mortality_flag = if_else(prev_status == "live" & status == "dead", 1, 0),
+    
+    mortality_kg_yr = if_else(is.na(prev_measyr), NA_real_,
+                              if_else(mortality_flag == 1,
+                                      prev_stem_biomass.kg / Lapse, 0)),
+    
     biomass_alive_start_kg = prev_stem_biomass.kg,
-    biomass_lost_kg = ifelse(is.na(lag(measyr)), NA_real_,
-                             ifelse(
-                               mortality_flag == 1, prev_stem_biomass.kg, 0))
-   ) %>%  
-  ungroup()
+    
+    biomass_lost_kg = if_else(is.na(prev_measyr), NA_real_,
+                              if_else(mortality_flag == 1,
+                                      prev_stem_biomass.kg, 0))
+  ) %>%
+  select(-tree_key, -same_tree, -prev_measyr, -prev_status, -prev_dbh, -prev_ht_est)
+
 
 tree_change <-tree_change %>% 
   mutate(growth_kg_ha_yr = growth_kg_yr/plotarea_ha,
          mortality_kg_ha_yr = mortality_kg_yr/plotarea_ha)
-
-tree_change %>% 
-  filter(scientific_name_clean %in% c("Chamaecyparis nootkatensis", "Picea sitchensis", "Thuja plicata", "Pseudotsuga menziesii", "Tsuga heterophylla")) %>% 
-  #filter(scientific_name_clean%in% c("Chamaecyparis nootkatensis")) %>% 
-  ggplot(aes(x=log10(growth_kg_ha_yr))) +
-  geom_histogram() +
-  facet_wrap(~scientific_name_clean)
-
 ```
 
 ```{r}
-neg_growth <- tree_change %>% filter(growth_kg_ha_yr < 0)
-neg_growth <- neg_growth %>% select(plot, measyr, uniquetreeid, dbh_cm, prev_Ht, ht_act_m, prev_stem_biomass.kg, nsvb_stembiomass_kg, Year_start, Year_end, Lapse, growth_kg_ha_yr,DBH_pct_change, DBHshrink)
-tree_change %>%
-  count(DBHshrink == "abnormal")
-tree_change %>%
-  count(Htshrink == "abnormal")
 
-tree_change <- tree_change %>%
-  filter(is.na(DBHshrink) | DBHshrink != "abnormal",
-         is.na(Htshrink) | Htshrink != "abnormal")
-
-tree_change <- tree_change %>% 
-  mutate(growth_kg_ha_yr = if_else(growth_kg_ha_yr <0, 0, growth_kg_ha_yr))
 
 tree_change <- tree_change %>% 
   mutate(growth_kgC_yr = growth_kg_yr*CARBON_RATIO_LIVE,
          growth_kgC_ha_yr = growth_kg_ha_yr*CARBON_RATIO_LIVE,
          mortality_kgC_ha_yr = mortality_kg_ha_yr*CARBON_RATIO_LIVE,
          mortality_kgC_yr = mortality_kg_yr *CARBON_RATIO_LIVE)
+tree_change <- tree_change %>% 
+  mutate(neggrowth_flag = if_else(growth_kg_yr <0, "neggrowth", "posgrowth"))
 
-ctrtrees <- ctrtrees %>% left_join(tree_change)
+ctrtrees <- tree_change
+```
+
+```{r}
+#carbon stock estimates
+decaytable <- read.csv("Table S10b_fia_wood_c_frac_dead.csv")
+decaytable <- decaytable %>%
+  rename("woodtype" = "S.H",
+         "DECAYCD" = "Decay.code")
+decaytable <- decaytable %>%
+  mutate(deadcarbonratio = C.fraction/100)
+
+decayvals <- decaytable %>% group_by(woodtype) %>%
+  summarize(avg_deadcarbonratio = mean(deadcarbonratio))
+
+ctrtrees <- ctrtrees %>% left_join(decayvals)
+
+ctrtrees <- ctrtrees %>%
+  mutate(tree_AGC_kg = case_when(status == "live" ~ nsvb_stembiomass_kg * CARBON_RATIO_LIVE,
+                                 status == "dead" ~ nsvb_stembiomass_kg * avg_deadcarbonratio),
+         tree_AGC_kg_ha = case_when(status == "live" ~ nsvb_stembiomass_kg_ha * CARBON_RATIO_LIVE,
+                                 status == "dead" ~ nsvb_stembiomass_kg_ha * avg_deadcarbonratio))
 
 ```
+
+
 ```{r}
 #sum to plot
 
-ctrplotbiomass <- ctrtrees %>% 
-  group_by(plot, measyr, scientific_name_clean, status) %>% 
-  summarize()
+#add tree density variable
+plot_counts <- ctrtrees %>%
+  group_by(plot, measyr, scientific_name_clean) %>%
+  summarise(n_trees_plot = n_distinct(uniquetreeid), .groups = "drop")
 
+tpa_manual <- plot_counts %>%
+  left_join(
+    ctrtrees %>% distinct(plot, measyr, plotarea_ha),
+    by = c("plot", "measyr")
+  )
+tpa_manual <- tpa_manual %>%
+  mutate(n_trees_ha = n_trees_plot/plotarea_ha) %>%
+  ungroup()
+
+safe_sum <- function(x) {
+  if (all(is.na(x))) NA_real_ else sum(x, na.rm = TRUE)
+}
+
+rates <- ctrtrees %>%
+  group_by(plot, measyr, scientific_name_clean) %>%
+  summarise(growth_kgC_yr = safe_sum(growth_kgC_yr),
+            growth_kg_ha_yr = safe_sum(growth_kg_ha_yr),
+            growth_kgC_ha_yr = safe_sum(growth_kgC_ha_yr),
+            mortality_kgC_yr = safe_sum(mortality_kgC_yr),
+            mortality_kg_ha_yr = safe_sum(mortality_kg_ha_yr),
+            mortality_kgC_ha_yr = safe_sum(mortality_kgC_ha_yr))
+
+rates <- rates %>%
+  mutate(growthC_Mg_ha_yr =growth_kgC_ha_yr/1000,
+         mortalityC_Mg_ha_yr =mortality_kgC_ha_yr/1000,
+         growthC_Mg_yr = growth_kgC_yr/1000,,
+          mortalityC_Mg_yr =mortality_kgC_yr/1000)
+
+
+ctrtrees <- ctrtrees %>%
+  mutate(AGBiomass.Mg = nsvb_stembiomass_kg/1000,
+         AGtreeC.Mg = tree_AGC_kg/1000,
+         AGBiomass.Mg.ha = nsvb_stembiomass_kg_ha/1000,
+         Basalarea.m2.ha = nsvb_basalarea_m2ha,
+         AGtreeC.Mg.ha = tree_AGC_kg/1000,
+         growthC_Mg_yr = growth_kgC_yr/1000,
+          growthC_Mg_ha_yr =growth_kgC_ha_yr/1000,
+          mortalityC_Mg_yr =mortality_kgC_yr/1000,
+          mortalityC_Mg_ha_yr =mortality_kgC_ha_yr/1000)
+
+ctrcarbon <- ctrtrees %>%
+  group_by(plot, measyr, status, scientific_name_clean) %>%
+  summarise(mean_dbh_cm = mean(dbh_cm, na.rm=TRUE),
+            sd_dbh_cm = sd(dbh_cm, na.rm=TRUE),
+            mean_htm = mean(ht_act_m, na.rm=TRUE),
+            sd_htm = sd(ht_act_m, na.rm=TRUE),
+            AGvol.m3 = sum(nsvb_stemvolume_ft3_act, na.rm=TRUE),
+            AGBiomass.kg = sum(nsvb_stembiomass_kg, na.rm=TRUE),
+            AGBiomass.Mg = sum(AGBiomass.Mg, na.rm=TRUE),
+            AGBiomass.kg.ha = sum(nsvb_stembiomass_kg_ha, na.rm=TRUE),
+            AGBiomass.Mg.ha = sum(AGBiomass.Mg.ha, na.rm=TRUE),
+            Basalarea.m2.ha = sum(nsvb_basalarea_m2ha, na.rm=TRUE),
+            AGtreeC.kg = sum(tree_AGC_kg, na.rm=TRUE),
+            AGtreeC.Mg = sum(AGtreeC.Mg, na.rm=TRUE),
+            AGtreeC.kg.ha = sum(tree_AGC_kg_ha, na.rm=TRUE),
+            AGtreeC.Mg.ha = sum(AGtreeC.Mg.ha, na.rm=TRUE))
+
+ctrcarbon_wide <- ctrcarbon %>%
+  pivot_wider(
+    id_cols = c(plot, measyr, scientific_name_clean),
+    names_from = status,
+    values_from = c(mean_dbh_cm, sd_dbh_cm, mean_htm, sd_htm, AGvol.m3, AGBiomass.Mg, AGBiomass.Mg.ha, Basalarea.m2.ha, AGtreeC.Mg, AGtreeC.Mg.ha),
+    names_glue = "{.value}.{status}"
+  )
+
+ctrcarbon_wide <- ctrcarbon_wide %>% left_join(rates)
+ctrcarbon_wide <- ctrcarbon_wide %>% left_join(tpa_manual)
+
+plot_metadat <- ctrtrees %>%
+  distinct(stateprov, site, plot, measyr, lat, lon, elev_m,
+           slope_perc, aspect_deg, plotarea_ha)
+
+ctrcarbon_wide <- ctrcarbon_wide %>% left_join(plot_metadat)
+```
+#inspect data
+```{r}
+ctrcarbon_wide %>%
+  filter(scientific_name_clean %in% c("Chamaecyparis nootkatensis", "Tsuga heterophylla", "Picea sitchensis", "Pseudotsuga menziesii")) %>% 
+  ggplot(aes(x=log10(AGBiomass.Mg.live))) +
+  geom_histogram() +
+  facet_wrap(~scientific_name_clean)
 
 ```
-```{r}
-#wait and do this when i have plot level estimates
-ctrtrees_sf <- ctrtrees %>% st_as_sf(coords = c("lon", "lat"), crs = 4326)
-ctrtrees_sf %>% 
+```{r fig.width=12, fig.height=10}
+ctrcarbon_wide_sf <- ctrcarbon_wide %>% st_as_sf(coords = c("lon", "lat"), crs = 4326)
+
+library(viridis)
+yc <- ctrcarbon_wide_sf %>%
   filter(scientific_name_clean == "Chamaecyparis nootkatensis",
-         !is.na(growth_kg_ha_yr)) %>% 
-  ggplot() +
-    geom_sf(data = ctr) +
-    geom_sf(data = ctrtrees_sf, aes(color = growth_kgC_ha_yr), shape = 21, fill = NA, size = 1, stroke = 0.5) +
-    theme_minimal()
+         !is.na(AGvol.m3.live)) %>%          # needed for the log scale
+  arrange(AGvol.m3.live)                  # draw the highest values on top
+ycplot <- ggplot() +
+  geom_sf(data = ctr, fill = "grey95", color = "grey60", linewidth = 0.2) +
+  geom_sf(data = yc, aes(color = AGvol.m3.live), size = 1.5, alpha = 0.8) +
+  scale_color_viridis_c(trans = "log10", name = "Tree vol )", direction = -1) +
+  ggtitle("Yellow-cedar") +
+  theme_minimal()
+
+ss <- ctrcarbon_wide_sf %>%
+  filter(scientific_name_clean == "Picea sitchensis",
+         !is.na(AGvol.m3.live)) %>%          # needed for the log scale
+  arrange(AGvol.m3.live)                 # draw the highest values on top
+ssplot <-ggplot() +
+  geom_sf(data = ctr, fill = "grey95", color = "grey60", linewidth = 0.2) +
+  geom_sf(data = ss, aes(color = AGvol.m3.live), size = 1.5, alpha = 0.8) +
+  scale_color_viridis_c(trans = "log10", name = "Tree vol)", direction = -1) +
+  ggtitle("Sitka spruce") +
+  theme_minimal()
+
+df <- ctrcarbon_wide_sf %>%
+  filter(scientific_name_clean == "Pseudotsuga menziesii",
+         !is.na(AGvol.m3.live)) %>%          # needed for the log scale
+  arrange(AGvol.m3.live)               # draw the highest values on top
+
+dfplot <-ggplot() +
+  geom_sf(data = ctr, fill = "grey95", color = "grey60", linewidth = 0.2) +
+  geom_sf(data = df, aes(color = AGvol.m3.live), size = 1.5, alpha = 0.8) +
+  scale_color_viridis_c(trans = "log10", name = "Tree vol)", direction = -1) +
+  ggtitle("Douglas fir") +
+  theme_minimal()
+
+wh <- ctrcarbon_wide_sf %>%
+  filter(scientific_name_clean == "Tsuga heterophylla",
+         !is.na(AGvol.m3.live)) %>%          # needed for the log scale
+  arrange(AGvol.m3.live)               # draw the highest values on top
+
+whplot <-ggplot() +
+  geom_sf(data = ctr, fill = "grey95", color = "grey60", linewidth = 0.2) +
+  geom_sf(data = wh, aes(color = AGvol.m3.live), size = 1.5, alpha = 0.8) +
+  scale_color_viridis_c(trans = "log10", name = "Tree vol)", direction = -1) +
+  ggtitle("Western hemlock") +
+  theme_minimal()
+
+wrc <- ctrcarbon_wide_sf %>%
+  filter(scientific_name_clean == "Thuja plicata",
+         !is.na(AGvol.m3.live)) %>%          # needed for the log scale
+  arrange(AGvol.m3.live)               # draw the highest values on top
+
+wrcplot <-ggplot() +
+  geom_sf(data = ctr, fill = "grey95", color = "grey60", linewidth = 0.2) +
+  geom_sf(data = wrc, aes(color = AGvol.m3.live), size = 1.5, alpha = 0.8) +
+  scale_color_viridis_c(trans = "log10", name = "Tree vol)", direction = -1) +
+  ggtitle("Western redcedar") +
+  theme_minimal()
+
+
+ycplot + ssplot + whplot + wrcplot
 
 ```
 
