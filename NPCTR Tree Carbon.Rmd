@@ -281,14 +281,14 @@ bctrees_merge_filtered <- bctrees_merge %>%
          S_F != "F",
          !SITE_CONDITION_CODE %in% c("DES", "DIS", "LOS", "PAR", "REL", "SPE", "TRA"))
 
-bctrees_merge_filtered <- bctrees_merge %>% select(stateprov, site, lat, lon, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
+bctrees_merge_filtered <- bctrees_merge_filtered %>% select(stateprov, site, lat, lon, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
 
 fiatrees_merge_filtered <- fiatrees_merge %>%
   filter(dbh_cm > 12.7,
          is.na(status),
-         !TRTCD1 %in% c("10, 20, 30, 50"))
+         !TRTCD1 %in% c("10", "20", "30", "50"))
 
-fiatrees_merge_filtered <- fiatrees_merge %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
+fiatrees_merge_filtered <- fiatrees_merge_filtered %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
 
 ```
 FIA data includes HT_est, which is the estimated original height for broken trees. For intact trees, it is the same as actual height. For broken trees, it is larger. FAIB does not provide this estimate, so we will use the Curtis-Arney equation to derive height from DBH using an asymptotic function that accounts for the large trees that grow in this productive region.
@@ -638,8 +638,7 @@ ctrtrees <- ctrtrees %>%
                                  status == "dead" ~ nsvb_stembiomass_kg * avg_deadcarbonratio),
          treeC_kg_ha = case_when(status == "live" ~ nsvb_stembiomass_kg_ha * CARBON_RATIO_LIVE,
                                  status == "dead" ~ nsvb_stembiomass_kg_ha * avg_deadcarbonratio))
-ctrtrees <- ctrtrees %>% mutate(treeC_Mg = treeC_kg/1000,
-                                treeC_Mg_ha = treeC_kg_ha/1000)
+
 ```
 
 
@@ -670,13 +669,13 @@ rates <- rates %>%
 ctrtrees <- ctrtrees %>%
   mutate(treebiomass_Mg = nsvb_stembiomass_kg/1000,
          treeC_Mg = treeC_kg/1000,
+         treeC_Mg_ha = treeC_kg_ha/1000,
          treebiomass_Mg_ha = nsvb_stembiomass_kg_ha/1000,
          Basalarea_m2ha = nsvb_basalarea_m2ha,
-         treeC_Mg_ha = treeC_Mg/1000,
          growthC_Mg_yr = growth_kgC_yr/1000,
-          growthC_Mg_ha_yr =growth_kgC_ha_yr/1000,
-          mortalityC_Mg_yr =mortality_kgC_yr/1000,
-          mortalityC_Mg_ha_yr =mortality_kgC_ha_yr/1000)
+         growthC_Mg_ha_yr =growth_kgC_ha_yr/1000,
+         mortalityC_Mg_yr =mortality_kgC_yr/1000,
+         mortalityC_Mg_ha_yr =mortality_kgC_ha_yr/1000)
 ```
 ```{r}
 ctrtrees_clean <- ctrtrees %>% 
@@ -834,7 +833,6 @@ ctrcarbon_final <- ctrcarbon_final %>% select(stateprov, site, lat, lon, plot, p
 #write.csv(ctrcarbon_final, "ctrplotcarbon.csv")
 
 
-install.packages("arrow")
 library(arrow)
 
 write_parquet(ctrtrees_final, "ctrtreecarbon.parquet", compression = "zstd")
