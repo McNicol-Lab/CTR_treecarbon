@@ -487,14 +487,6 @@ ctrcalcs <- ctrcalcs %>%
 ctrcalcs <- ctrcalcs %>% 
   mutate(volume_model = case_when(volume_coef == "nsvb" ~ model,
                                   volume_coef == "jenkins" ~ 1))
-ctrcalcs <- ctrcalcs %>% 
-  mutate(nsvb_stemvolume_ft3_est = case_when(
-  volume_model == 1 & volume_coef == "nsvb" ~ nsvb_a * (dbh_in^nsvb_b) * (ht_est_ft^nsvb_c),
-  volume_model == 1 & volume_coef == "jenkins" ~ jenkins_a * (dbh_in^jenkins_b) * (ht_est_ft^jenkins_c),
-  volume_model == 2 & dbh_in < k ~  nsvb_a * (dbh_in^nsvb_b) * (ht_est_ft^nsvb_c),
-  volume_model == 2 & dbh_in >= k ~ nsvb_a * k^(nsvb_b - nsvb_b1) * (dbh_in^nsvb_b1) * (ht_est_ft^nsvb_c),
-  volume_model == 4 ~ nsvb_a * (dbh_in^nsvb_b) * (ht_est_ft^nsvb_c) * exp(-(nsvb_b1*dbh_in))))
-#now adjust for broken tops
 
 ctrcalcs <- ctrcalcs %>%
   mutate(
@@ -504,6 +496,16 @@ ctrcalcs <- ctrcalcs %>%
       is_broken  ~ pmax(ht_est_ft, ht_act_ft)       # broken: at least actual height
     )
   )
+ctrcalcs <- ctrcalcs %>% 
+  mutate(nsvb_stemvolume_ft3_est = case_when(
+  volume_model == 1 & volume_coef == "nsvb" ~ nsvb_a * (dbh_in^nsvb_b) * (ht_total_ft^nsvb_c),
+  volume_model == 1 & volume_coef == "jenkins" ~ jenkins_a * (dbh_in^jenkins_b) * (ht_total_ft^jenkins_c),
+  volume_model == 2 & dbh_in < k ~  nsvb_a * (dbh_in^nsvb_b) * (ht_total_ft^nsvb_c),
+  volume_model == 2 & dbh_in >= k ~ nsvb_a * k^(nsvb_b - nsvb_b1) * (dbh_in^nsvb_b1) * (ht_total_ft^nsvb_c),
+  volume_model == 4 ~ nsvb_a * (dbh_in^nsvb_b) * (ht_total_ft^nsvb_c) * exp(-(nsvb_b1*dbh_in))))
+#now adjust for broken tops
+
+
 
 ctrcalcs <- ctrcalcs %>%
   mutate(
@@ -544,7 +546,7 @@ prev <- function(x, same) {
 }
 
 tree_change <- ctrtrees %>%
-  arrange(plot, scientific_name_clean, uniquetreeid, measyr) %>%
+  arrange(plot, uniquetreeid, measyr) %>%
   mutate(
     tree_key  = paste(plot, scientific_name_clean, uniquetreeid),
     same_tree = tree_key == lag(tree_key, default = ""),   # TRUE if row above is the same tree
@@ -558,7 +560,8 @@ tree_change <- ctrtrees %>%
     Year_end   = measyr,
     Lapse      = measyr - prev_measyr,
     prev_stem_biomass.kg = prev(nsvb_stembiomass_kg, same_tree),
-    prev_Ht    = prev(ht_act_m, same_tree),
+   prev_ht = prev(ht_act_m, same_tree),
+    Ht_pct_change = (ht_act_m - prev_ht) / prev_ht * 100,
     
     growth_kg_yr = if_else(status == "live" & prev_status == "live",
                            (nsvb_stembiomass_kg - prev_stem_biomass.kg) / Lapse,
@@ -574,7 +577,7 @@ tree_change <- ctrtrees %>%
     Htshrink_flag = case_when(
       is.na(Ht_pct_change) ~ NA_character_,
       Ht_pct_change >= -10 ~ "within_error_range",
-      Ht_pct_change < -10 & broken == "intact"  ~ "abnormal"),
+      Ht_pct_change < -10 & broken_flag == "intact"  ~ "abnormal"),
     
     mortality_flag = if_else(prev_status == "live" & status == "dead", 1, 0),
     
@@ -808,9 +811,9 @@ ycplot + ssplot + whplot + wrcplot
 ctrtrees_final <- ctrtrees %>% rename(scientific_name = scientific_name_clean,
                                 nsvb_volume_model = volume_model,
                                 nsvb_volume_coef = volume_coef,
-                                lapseperiodstart = Year_start, 
-                                lapseperiodend = Year_end,
-                                lapse_yrs = Lapse,
+                                intervalstart = Year_start, 
+                                intervalend = Year_end,
+                                interval_yrs = Lapse,
                                 stemvolume_m3 = nsvb_stemvolume_m3_act,
                                 stembiomass_kg = nsvb_stembiomass_kg,
                                 stembiomass_kgha = nsvb_stembiomass_kg_ha,
@@ -820,15 +823,22 @@ ctrtrees_final <- ctrtrees %>% rename(scientific_name = scientific_name_clean,
 
 ctrtrees_final <-ctrtrees_final %>% mutate(prev_tree_biomass_Mg = prev_tree_biomass_kg/1000)
 
-ctrtrees_final <- ctrtrees_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, scientific_name, fia_code, curtis_sp, status, broken_flag, treesperha, woodtype, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, P2, P3, P4, nsvb_volume_model, nsvb_volume_coef, nsvb_a, nsvb_b,nsvb_c, nsvb_alpha, nsvb_beta, jenkins_a, jenkins_b, jenkins_alpha, jenkins_beta, k, basalarea_m2, basalarea_m2ha, stemvolume_m3, treebiomass_Mg, treeC_Mg, treeC_Mg_ha, lapseperiodstart, lapseperiodend, lapse_yrs, prev_tree_biomass_Mg, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_yr, DBH_pct_change, DBHshrink_flag,Htshrink_flag, Ht_pct_change, neggrowth_flag)
+ctrtrees_final <- ctrtrees_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, scientific_name, fia_code, curtis_sp, status, broken_flag, treesperha, woodtype, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, P2, P3, P4, nsvb_volume_model, nsvb_volume_coef, nsvb_a, nsvb_b,nsvb_c, nsvb_alpha, nsvb_beta, jenkins_a, jenkins_b, jenkins_alpha, jenkins_beta, k, basalarea_m2, basalarea_m2ha, stemvolume_m3, treebiomass_Mg, treeC_Mg, treeC_Mg_ha, intervalstart, intervalend, interval_yrs, prev_tree_biomass_Mg, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_yr, DBH_pct_change, DBHshrink_flag,Htshrink_flag, Ht_pct_change, neggrowth_flag)
 
 ctrcarbon_final <- ctrcarbon_wide %>% mutate(totalbasalarea_m2ha = basalarea_plot_m2ha_live + basalarea_plot_m2ha_dead)
 
 ctrcarbon_final <- ctrcarbon_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, n_trees_plot_live, totalbasalarea_m2ha, basalarea_plot_m2ha_live, mean_plot_dbh_cm_live, mean_plot_ht_m_live, scientific_name_clean, treevol_m3_live, treevol_m3_dead, biomass_Mg_live, biomass_Mg_dead,biomass_Mgha_live, biomass_Mgha_dead, treeC_Mg_live, treeC_Mg_dead, treeC_Mgha_live, treeC_Mgha_dead, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_ha_yr)
   
 
-write.csv(ctrtrees_final, "ctrtreecarbon.csv")
-write.csv(ctrcarbon_final, "ctrplotcarbon.csv")
+#write.csv(ctrtrees_final, "ctrtreecarbon.csv")
+#write.csv(ctrcarbon_final, "ctrplotcarbon.csv")
+
+
+install.packages("arrow")
+library(arrow)
+
+write_parquet(ctrtrees_final, "ctrtreecarbon.parquet", compression = "zstd")
+write_parquet(ctrcarbon_final, "ctrplotcarbon.parquet", compression = "zstd")
 ```
 
 
