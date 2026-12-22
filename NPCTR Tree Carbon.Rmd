@@ -91,14 +91,6 @@ fiatrees_final <- fiatrees_trim %>% left_join(fiaplots_trim, relationship = "man
 
 ```
 
-```{r}
-# #go ahead and save as rds to skip the computationally intensive steps above:
-# saveRDS(fiatrees_final, "fiatrees_final.rds")
-
-#fiatrees_final <- readRDS("fiatrees_final.rds")
-
-```
-
 
 join BC trees and plot / inventory metadata into a single df 
 
@@ -120,15 +112,8 @@ bctrees_final <- bctrees_final %>% left_join(bcvisit_trim)
 ```
 
 
-```{r}
-```
 
-```{r}
-# #go ahead and save as rds to skip the computationally intensive steps above:
-# saveRDS(bctrees_final, "bctrees_final.rds")
 
-bctrees_final <- readRDS("bctrees_final.rds")
-```
 Filter sites down to CTR extent using a shape file of the coastal temperate rainforest extent from Data Basin by the Conservation Biology Institute (https://databasin.org/datasets/9bb9859d08bb49e1890b953199507b0c/).
 ```{r}
 #use PLOT table for FIA and sites table for FAIB
@@ -215,10 +200,10 @@ bctrees_ctr <- bctrees_ctr %>%
 bctrees_merge <- bctrees_ctr %>%
   mutate(stateprov = "bc",
          plot = paste(stateprov, SITE_IDENTIFIER, PLOT, sep = "-"),
-         uniquetreeid = paste(plot, TREE_NO, SPECIES, sep="-"),
+         uniquetreeid = paste(plot, TREE_NO, sep="-"),
          status = case_when(LV_D == "L" ~ "live",
                             LV_D == "D" ~ "dead"),
-         broken = case_when(BROKEN_TOP_IND == "Y" ~ "broken",
+         broken_flag = case_when(BROKEN_TOP_IND == "Y" ~ "broken",
                             BROKEN_TOP_IND == "N" ~ "intact"),
          dbh_in = DBH/2.54,
          ht_act_ft = HEIGHT*3.281) %>%
@@ -258,7 +243,7 @@ fiatrees_merge <- fiatrees_ctr %>%
          uniquetreeid = paste(plot, SUBP, TREE, sep="-"),
          status = case_when(STATUSCD == 1 ~ "live",
                             STATUSCD == 2 ~ "dead"),
-         broken = case_when(HT > ACTUALHT ~ "broken",
+         broken_flag = case_when(HT > ACTUALHT ~ "broken",
                              HT == ACTUALHT ~ "intact",
                             .default = "intact"),
          dbh_cm = DIA*2.54,
@@ -296,14 +281,14 @@ bctrees_merge_filtered <- bctrees_merge %>%
          S_F != "F",
          !SITE_CONDITION_CODE %in% c("DES", "DIS", "LOS", "PAR", "REL", "SPE", "TRA"))
 
-bctrees_merge_filtered <- bctrees_merge %>% select(stateprov, site, lat, lon, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
+bctrees_merge_filtered <- bctrees_merge %>% select(stateprov, site, lat, lon, plot, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fvs_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, treesperha, plotarea_ha)
 
 fiatrees_merge_filtered <- fiatrees_merge %>%
   filter(dbh_cm > 12.7,
          is.na(status),
          !TRTCD1 %in% c("10, 20, 30, 50"))
 
-fiatrees_merge_filtered <- fiatrees_merge %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
+fiatrees_merge_filtered <- fiatrees_merge %>% select(stateprov, lat, lon, PLT_CN, plot, CONDID, CONDPROP_UNADJ, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, common.name, scientific.name, fia_code, status, broken_flag, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, treesperha, plotarea_ha, SubP.Area.m2)
 
 ```
 FIA data includes HT_est, which is the estimated original height for broken trees. For intact trees, it is the same as actual height. For broken trees, it is larger. FAIB does not provide this estimate, so we will use the Curtis-Arney equation to derive height from DBH using an asymptotic function that accounts for the large trees that grow in this productive region.
@@ -359,21 +344,18 @@ bctrees_merge_filtered <- left_join(bctrees_merge_filtered, curtis_sub, by = "cu
 
 bctrees_merge_filtered <- bctrees_merge_filtered %>%
   mutate(
-    is_broken = broken %in% "broken",
+    is_broken = broken_flag %in% "broken",
     ht_curtis_ft = case_when(
       curtis_sp == "sitka spruce" & dbh_in > 100 ~ 248 + 0.25 * dbh_in,
       .default = 4.5 + P2 * exp(-P3 * (dbh_in^P4))
     ),
 
     # total (unbroken) height
-    ht_est_ft = case_when(
-      !is_broken ~ coalesce(ht_act_ft, ht_curtis_ft),  # measured if available
-      is_broken  ~ ht_curtis_ft                        # broken: predicted
-    ),
-
-    # fill actual height for intact trees that lack it
-    ht_imputed = is.na(ht_act_ft) & !is_broken,
-    ht_act_ft = if_else(ht_imputed, ht_est_ft, ht_act_ft),
+    ht_est_ft = if_else(is_broken, ht_curtis_ft, NA_real_),
+# 
+#     # fill actual height for intact trees that lack it
+#     ht_imputed = is.na(ht_act_ft) & !is_broken,
+#     ht_act_ft = if_else(ht_imputed, ht_est_ft, ht_act_ft),
 
     ht_act_m = ht_act_ft / 3.281,
     ht_est_m = ht_est_ft / 3.281
@@ -516,7 +498,7 @@ ctrcalcs <- ctrcalcs %>%
 
 ctrcalcs <- ctrcalcs %>%
   mutate(
-    is_broken = broken %in% "broken",
+    is_broken = broken_flag %in% "broken",
     ht_total_ft = case_when(
       !is_broken ~ coalesce(ht_act_ft, ht_est_ft),  # intact: use actual height
       is_broken  ~ pmax(ht_est_ft, ht_act_ft)       # broken: at least actual height
@@ -585,11 +567,11 @@ tree_change <- ctrtrees %>%
     DBH_pct_change = (dbh_cm - prev_dbh) / prev_dbh * 100,
     Ht_pct_change  = (ht_est_m - prev_ht_est) / prev_ht_est * 100,
     
-    DBHshrink = case_when(
+    DBHshrink_flag = case_when(
       is.na(DBH_pct_change) ~ NA_character_,
       DBH_pct_change >= -5  ~ "within_error_range",
       DBH_pct_change < -5   ~ "abnormal"),
-    Htshrink = case_when(
+    Htshrink_flag = case_when(
       is.na(Ht_pct_change) ~ NA_character_,
       Ht_pct_change >= -10 ~ "within_error_range",
       Ht_pct_change < -10 & broken == "intact"  ~ "abnormal"),
@@ -692,11 +674,15 @@ ctrtrees <- ctrtrees %>%
           growthC_Mg_ha_yr =growth_kgC_ha_yr/1000,
           mortalityC_Mg_yr =mortality_kgC_yr/1000,
           mortalityC_Mg_ha_yr =mortality_kgC_ha_yr/1000)
-
+```
+```{r}
 ctrtrees_clean <- ctrtrees %>% 
   filter(scientific_name_clean != "Unknown",
          !is.na(dbh_in))
 
+```
+
+```{r}
 ctrcarbon <- ctrtrees_clean %>%
   group_by(plot, measyr, status, scientific_name_clean) %>%
   summarise(treevol_m3 = sum(nsvb_stemvolume_ft3_act, na.rm=TRUE),
@@ -834,15 +820,15 @@ ctrtrees_final <- ctrtrees %>% rename(scientific_name = scientific_name_clean,
 
 ctrtrees_final <-ctrtrees_final %>% mutate(prev_tree_biomass_Mg = prev_tree_biomass_kg/1000)
 
-ctrtrees_final <- ctrtrees_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, scientific_name, fia_code, curtis_sp, status, broken, treesperha, woodtype, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, P2, P3, P4, nsvb_volume_model, nsvb_volume_coef, nsvb_a, nsvb_b,nsvb_c, nsvb_alpha, nsvb_beta, jenkins_a, jenkins_b, jenkins_alpha, jenkins_beta, k, basalarea_m2, basalarea_m2ha, stemvolume_m3, treebiomass_Mg, treeC_Mg, treeC_Mg_ha, lapseperiodstart, lapseperiodend, lapse_yrs, prev_tree_biomass_Mg, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_yr, DBH_pct_change, DBHshrink,Htshrink, Ht_pct_change, neggrowth_flag)
+ctrtrees_final <- ctrtrees_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, uniquetreeid, scientific_name, fia_code, curtis_sp, status, broken_flag, treesperha, woodtype, dbh_cm, dbh_in, ht_act_m, ht_act_ft, ht_est_m, ht_est_ft, P2, P3, P4, nsvb_volume_model, nsvb_volume_coef, nsvb_a, nsvb_b,nsvb_c, nsvb_alpha, nsvb_beta, jenkins_a, jenkins_b, jenkins_alpha, jenkins_beta, k, basalarea_m2, basalarea_m2ha, stemvolume_m3, treebiomass_Mg, treeC_Mg, treeC_Mg_ha, lapseperiodstart, lapseperiodend, lapse_yrs, prev_tree_biomass_Mg, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_yr, DBH_pct_change, DBHshrink_flag,Htshrink_flag, Ht_pct_change, neggrowth_flag)
 
 ctrcarbon_final <- ctrcarbon_wide %>% mutate(totalbasalarea_m2ha = basalarea_plot_m2ha_live + basalarea_plot_m2ha_dead)
 
 ctrcarbon_final <- ctrcarbon_final %>% select(stateprov, site, lat, lon, plot, plotarea_ha, elev_m, slope_perc, aspect_deg, measyr, n_trees_plot_live, totalbasalarea_m2ha, basalarea_plot_m2ha_live, mean_plot_dbh_cm_live, mean_plot_ht_m_live, scientific_name_clean, treevol_m3_live, treevol_m3_dead, biomass_Mg_live, biomass_Mg_dead,biomass_Mgha_live, biomass_Mgha_dead, treeC_Mg_live, treeC_Mg_dead, treeC_Mgha_live, treeC_Mgha_dead, growthC_Mg_yr, mortalityC_Mg_yr, growthC_Mg_ha_yr, mortalityC_Mg_ha_yr)
   
 
-#write.csv(ctrtrees_final, "ctrtreecarbon.csv")
-#write.csv(ctrcarbon_final, "ctrplotcarbon.csv")
+write.csv(ctrtrees_final, "ctrtreecarbon.csv")
+write.csv(ctrcarbon_final, "ctrplotcarbon.csv")
 ```
 
 
